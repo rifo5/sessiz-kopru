@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KlaraBridge — TİD Tıbbi Çeviri</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <span class="logo-icon">🤝</span>
+      <span class="logo-text">KlaraBridge</span>
+    </div>
+    <div class="status-bar">
+      <span id="conn-status" class="status-dot disconnected"></span>
+      <span id="conn-label">Bağlanıyor...</span>
+    </div>
+  </header>
+
+  <!-- MOD SEÇİCİ -->
+  <div class="mode-tabs">
+    <button class="tab active" id="tab-patient" onclick="switchMode('patient')">
+      🤟 Hasta → Hekim
+    </button>
+    <button class="tab" id="tab-doctor" onclick="switchMode('doctor')">
+      🩺 Hekim → Hasta
+    </button>
+  </div>
+
+  <!-- HASTA MODU: TİD → Türkçe -->
+  <section id="panel-patient" class="panel active">
+    <div class="panel-inner">
+      <!-- Kamera -->
+      <div class="camera-box">
+        <video id="patient-video" autoplay playsinline muted></video>
+        <canvas id="patient-canvas" style="display:none"></canvas>
+        <div class="camera-overlay" id="patient-overlay">
+          <div class="hand-tracking-hint">Ellerinizi kameraya gösterin</div>
+        </div>
+        <div class="landmark-layer" id="landmark-svg-container">
+          <svg id="landmark-svg" width="100%" height="100%"></svg>
+        </div>
+        <div class="gesture-badge" id="gesture-badge" style="display:none"></div>
+      </div>
+
+      <div class="controls">
+        <button class="btn btn-primary" id="btn-start-camera" onclick="startCamera()">
+          📷 Kamerayı Aç
+        </button>
+        <button class="btn btn-danger" id="btn-stop-camera" onclick="stopCamera()" style="display:none">
+          ⏹ Durdur
+        </button>
+        <button class="btn btn-secondary" onclick="clearPatientResult()">🗑 Temizle</button>
+      </div>
+
+      <!-- Manuel metin girişi -->
+      <div class="manual-input">
+        <label>Ya da TİD ifadesini yazın:</label>
+        <div class="input-row">
+          <input type="text" id="patient-text-input"
+            placeholder="Örn: Baş ağrım var, ateşim var..." />
+          <button class="btn btn-primary" onclick="sendPatientText()">Gönder</button>
+        </div>
+      </div>
+
+      <!-- Sonuç -->
+      <div class="result-box" id="patient-result" style="display:none">
+        <h3>🏥 Hekim Özeti</h3>
+        <div class="result-section">
+          <label>Hasta İfadesi:</label>
+          <p id="r-patient-words" class="value-text"></p>
+        </div>
+        <div class="result-section">
+          <label>Klinik Özet:</label>
+          <p id="r-clinical-summary" class="value-text highlight"></p>
+        </div>
+        <div class="result-section">
+          <label>Aciliyet:</label>
+          <span id="r-urgency" class="urgency-badge"></span>
+        </div>
+        <div class="result-section">
+          <label>Olası Durumlar:</label>
+          <ul id="r-conditions" class="tag-list"></ul>
+        </div>
+        <div class="result-section">
+          <label>Sorulması Önerilen Sorular:</label>
+          <ul id="r-questions" class="question-list"></ul>
+        </div>
+        <button class="btn btn-sm" onclick="speakText('r-clinical-summary')">🔊 Sesli Oku</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- HEKİM MODU: Türkçe → TİD Avatar -->
+  <section id="panel-doctor" class="panel">
+    <div class="panel-inner">
+      <!-- Hekim konuşma / metin girişi -->
+      <div class="doctor-input-box">
+        <h3>🎙 Hekim Mesajı</h3>
+        <textarea id="doctor-text" rows="4"
+          placeholder="Hekimin açıklamasını yazın veya mikrofon ile kayıt yapın..."></textarea>
+        <div class="controls">
+          <button class="btn btn-primary" onclick="sendDoctorText()">📤 Çevir & Göster</button>
+          <button class="btn btn-record" id="btn-mic" onclick="toggleMic()">🎙 Kayıt</button>
+          <button class="btn btn-secondary" onclick="clearDoctorResult()">🗑 Temizle</button>
+        </div>
+      </div>
+
+      <!-- Avatar -->
+      <div class="avatar-box" id="avatar-box">
+        <div class="avatar-figure" id="avatar-figure">
+          <div class="avatar-head"></div>
+          <div class="avatar-body">
+            <div class="avatar-arm left" id="arm-left"></div>
+            <div class="avatar-arm right" id="arm-right"></div>
+          </div>
+        </div>
+        <div class="avatar-caption" id="avatar-caption">Avatar burada TİD hareketlerini gösterecek</div>
+        <div class="tid-word-display" id="tid-word-display"></div>
+      </div>
+
+      <!-- Sadeleştirilmiş metin -->
+      <div class="result-box" id="doctor-result" style="display:none">
+        <h3>💬 Hasta İçin Açıklama</h3>
+        <div class="result-section">
+          <label>Sadeleştirilmiş Türkçe:</label>
+          <p id="r-simplified" class="value-text highlight"></p>
+          <button class="btn btn-sm" onclick="speakText('r-simplified')">🔊 Sesli Oku</button>
+        </div>
+        <div class="result-section">
+          <label>TİD Kelime Dizisi:</label>
+          <div id="r-tid-words" class="tid-word-chips"></div>
+        </div>
+        <div class="result-section">
+          <label>Önemli Noktalar:</label>
+          <ul id="r-key-points" class="question-list"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- JESTLERİ GÖSTER butonu -->
+  <div class="guide-toggle-bar">
+    <button class="btn btn-secondary" onclick="toggleGuide()" id="btn-guide">
+      📖 TİD Jest Rehberini Göster
+    </button>
+    <span class="guide-hint">Kameraya hangi eli nasıl göstereceğinizi buradan öğrenin</span>
+  </div>
+
+  <!-- TİD JEST REHBERİ PANELİ -->
+  <div id="gesture-guide-panel" style="display:none">
+    <div class="guide-header">
+      <h3>📖 TİD Jest Rehberi</h3>
+      <p>Aşağıdaki hareketleri kameraya yapın — sistem otomatik tanır</p>
+    </div>
+    <div id="guide-categories"></div>
+  </div>
+
+  <!-- HIZLI DEMO BUTONLARI -->
+  <div class="quick-gestures">
+    <h4>⚡ Hızlı Test (Kamera olmadan dene)</h4>
+    <div class="gesture-grid" id="quick-gesture-grid">
+      <!-- JS ile doldurulacak -->
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

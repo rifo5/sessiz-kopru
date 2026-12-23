@@ -4,6 +4,10 @@
 
 > Bu bir öğrenci prototipidir. Tıbbi cihaz değildir, teşhis veya tedavi kararı için kullanılmamalıdır.
 
+<p align="center">
+  <img src="docs/jest-rehberi.png" alt="Sessiz Köprü jest rehberi ekranı" width="640">
+</p>
+
 ## Özellikler
 
 **Hasta → Hekim**
